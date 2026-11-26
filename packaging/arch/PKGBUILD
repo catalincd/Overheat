@@ -2,7 +2,7 @@
 # Built from a source tarball of this repository; see packaging/arch/build.sh.
 pkgname=overheat
 pkgver=0.3.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Fast GPU-accelerated code editor (Vulkan, tree-sitter, LSP, Git, Remote-SSH)"
 arch=('x86_64')
 url="https://github.com/catalincd/Overheat"
