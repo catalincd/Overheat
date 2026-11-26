@@ -69,7 +69,7 @@ for C/C++ and Rust, plus lldb-dap / CodeLLDB when installed.
     (`src/ui/pets.cpp`, `pets = true`): mother fox + kits that walk, run with WPM, chase,
     mouse-pounce a ball, hop on clicks / good builds, and sleep when idle (no frames).
     Still open: the OLED-style companions above (Bongo Fox, WPM graph, keylog, flame)
-- [ ] **Kitsune theme** (fox orange): warm brown-black, fur orange keywords, rust control
+- [x] **Kitsune theme** (fox orange): warm brown-black, fur orange keywords, rust control
   flow, moss strings, amber numbers, sage types, cream functions; plus a light variant
 - [ ] **Hex editor:** "Reopen With → Hex Editor" for any file, and the default for
   detected binaries. Offset / hex / ASCII columns, goto offset, search for bytes or text,

@@ -79,3 +79,7 @@ Older theme files therefore keep their look. A theme with `dark = false` and no 
 Overheat Light.
 
 **Cyberpunk Neon** is an original Overheat theme (dark violet base with magenta, cyan and yellow neon).
+
+**Kitsune** and **Kitsune Light** are original Overheat themes in fox orange: a warm
+brown-black (or warm paper) base, orange keywords, rust control flow, moss strings, amber
+numbers, sage types and cream functions. They pair well with the pet foxes.
