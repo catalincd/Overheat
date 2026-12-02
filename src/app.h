@@ -187,6 +187,7 @@ private:
     // Status bar items and the Command Center (status_glue.cpp).
     CommandCenter command_center_;
     bool show_command_center_ = true;  // settings: command_center
+    bool status_bar_on_ = true;        // settings: status_bar
     std::vector<fs::path> recent_files_;  // Quick Open MRU, newest first
     struct Notification {
         std::string text;
@@ -337,6 +338,8 @@ private:
     void add_folder_to_workspace();
     void delete_workspace();
     void open_folder_prompt();
+    void browse_folder(const fs::path& start, const std::string& title, std::function<void(const fs::path&)> done,
+                       bool continues = false);
     void switch_local_root(const fs::path& root);
     void apply_workspace_settings(const Workspace& ws);
     void revert_workspace_settings();

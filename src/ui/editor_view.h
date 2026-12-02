@@ -118,6 +118,13 @@ private:
     void render_selections(RenderContext& ctx, Rect text_rect);
     void render_minimap(RenderContext& ctx, Rect minimap_rect);
     Position position_at(float x, float y) const;
+    // Word wrap: one visual row up/down, keeping the preferred visual column.
+    Position visual_target(Position pos, int dir, size_t col) const;
+    // Column within the visual row kept across repeated Up/Down, per cursor; reset when
+    // the cursors moved some other way since (heads differ from visual_heads_).
+    std::vector<size_t> visual_cols_;
+    std::vector<Position> visual_heads_;
+    void move_visual(int dir, bool select);
     float row_y(size_t line, Rect text_rect) const;  // top of the line's first visual row
     // Word wrap: byte offsets where each visual row of a line starts ({0} if not wrapping).
     std::vector<size_t> segments(const std::string& text) const;

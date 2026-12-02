@@ -126,9 +126,17 @@ void DebugPanel::variable_rows(const DebugVariable& v, const std::string& path, 
     }
     for (auto& c : ch->vars) variable_rows(c, path + "/" + c.name, depth + 1, guard + 1);
     if (ch->total_indexed > static_cast<int64_t>(ch->vars.size())) {
-        ctx_->r->add_text(x + cw * 3.2f, baseline(y_),
-                          "... " + std::to_string(ch->total_indexed - static_cast<int64_t>(ch->vars.size())) + " more",
-                          th.fg_muted, *ctx_->font);
+        // Click loads the next page (500) of the array.
+        Rect mr{bounds_.x, y_, bounds_.w, row_h_};
+        std::string more = "... " + std::to_string(ch->total_indexed - static_cast<int64_t>(ch->vars.size())) +
+                           " more" + (ch->loading_more ? " (loading)" : "");
+        note(std::string(static_cast<size_t>(depth + 1) * 2, ' ') + more);
+        if (mr.y + mr.h > list_.y && mr.y < list_.y + list_.h) {
+            row_bg(mr, false);
+            ctx_->r->add_text(x + cw * 3.2f, baseline(y_), more, th.accent, *ctx_->font);
+            int64_t ref = v.ref;
+            hits_.push_back({mr, [this, ref](int, bool) { dbg_->load_more(ref); }});
+        }
         y_ += row_h_;
     }
 }

@@ -1086,6 +1086,50 @@ const Debugger::Children* Debugger::children(int64_t ref, bool fetch) {
     return &it->second;
 }
 
+namespace {
+DebugVariable variable_from(const Json& v) {
+    DebugVariable dv;
+    dv.name = v["name"].str();
+    dv.value = v["value"].str();
+    dv.type = v["type"].str();
+    dv.evaluate_name = v["evaluateName"].str();
+    dv.ref = v["variablesReference"].integer();
+    dv.named = v["namedVariables"].integer();
+    dv.indexed = v["indexedVariables"].integer();
+    return dv;
+}
+} // namespace
+
+// "... N more": the next PAGE indexed children of a large array, appended to the list.
+void Debugger::load_more(int64_t ref) {
+    auto it = children_.find(ref);
+    if (!dap_ || it == children_.end()) return;
+    Children& c = it->second;
+    int64_t have = static_cast<int64_t>(c.vars.size());
+    if (c.loading || c.loading_more || !c.loaded || c.total_indexed <= have) return;
+    c.loading_more = true;
+    Json args = Json::object({{"variablesReference", ref}});
+    args.set("filter", "indexed");
+    args.set("start", have);
+    args.set("count", std::min(PAGE, c.total_indexed - have));
+    uint64_t epoch = stop_epoch_;
+    dap_->request("variables", args, [this, ref, epoch](const Json& r) {
+        if (epoch != stop_epoch_) return;
+        auto it = children_.find(ref);
+        if (it == children_.end()) return;
+        Children& c = it->second;
+        c.loading_more = false;
+        if (!r["success"].boolean()) {
+            c.error = r["message"].str().empty() ? "not available" : r["message"].str();
+        } else {
+            size_t before = c.vars.size();
+            for (auto& v : r["body"]["variables"].items()) c.vars.push_back(variable_from(v));
+            if (c.vars.size() == before) c.total_indexed = static_cast<int64_t>(before);  // adapter gave no more
+        }
+        generation_++;
+    });
+}
+
 void Debugger::fetch_children(int64_t ref, int64_t indexed) {
     if (!dap_ || ref <= 0) return;
     Children& c = children_[ref];
@@ -1116,17 +1160,7 @@ void Debugger::fetch_children(int64_t ref, int64_t indexed) {
         c.loading = false;
         c.loaded = true;
         if (!r["success"].boolean()) c.error = r["message"].str().empty() ? "not available" : r["message"].str();
-        for (auto& v : r["body"]["variables"].items()) {
-            DebugVariable dv;
-            dv.name = v["name"].str();
-            dv.value = v["value"].str();
-            dv.type = v["type"].str();
-            dv.evaluate_name = v["evaluateName"].str();
-            dv.ref = v["variablesReference"].integer();
-            dv.named = v["namedVariables"].integer();
-            dv.indexed = v["indexedVariables"].integer();
-            c.vars.push_back(std::move(dv));
-        }
+        for (auto& v : r["body"]["variables"].items()) c.vars.push_back(variable_from(v));
         pair_map_children(parent_value, c.vars);
         if (indexed > PAGE) c.total_indexed = indexed;
         // Rust enums (Option/Result) print as an empty value with one child named

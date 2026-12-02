@@ -1,6 +1,8 @@
 #include "app.h"
 #include "editor/utf8.h"
 #include "platform/platform.h"
+#include "paths.h"
+#include "ui/recent_commands.h"
 #include "fonts.h"
 #include "ui/cursor_fx.h"
 #include "ui/file_icons.h"
@@ -88,7 +90,9 @@ bool App::init(int argc, char** argv) {
 
     // ---- Settings location ----
     {
-        config_dir_ = platform::config_dir();
+        // Portable mode: portable.txt next to the executable keeps everything in <exe>/data.
+        const char* base = SDL_GetBasePath();
+        config_dir_ = config_root(base ? fs::path(base) : fs::path(), platform::config_dir());
         themes_.set_config_dir(config_dir_);
     }
     if (std::string v = themes_.setting("opacity"); !v.empty())
@@ -220,6 +224,10 @@ bool App::init(int argc, char** argv) {
     // ---- Scan project files for command palette ----
     scan_project_files();
     command_palette_.set_commands(commands_);
+    command_palette_.set_recent_commands(recent::split(themes_.setting("palette_recent")),
+                                         [this](const std::vector<std::string>& names) {
+                                             themes_.set_setting("palette_recent", "\"" + recent::join(names) + "\"");
+                                         });
     command_palette_.set_root(project_root_);
     command_palette_.set_file_list(all_files_);
     command_palette_.set_on_file_open([this](const fs::path& p) { open_file(p); });
@@ -890,7 +898,8 @@ void App::handle_command(const std::string& cmd) {
             ed->add_next_occurrence();
             editor_view_.reveal_cursor();
         }
-    } else if (cmd.starts_with("cursor_") || cmd == "expand_selection" || cmd == "shrink_selection" ||
+    } else if (cmd.starts_with("cursor_") || cmd.starts_with("delete_word_") || cmd.starts_with("delete_boundary_") ||
+               cmd.starts_with("delete_snipe_") || cmd == "expand_selection" || cmd == "shrink_selection" ||
                cmd == "select_next_sibling" || cmd == "select_prev_sibling") {
         if (Editor* ed = current_editor(); ed && run_motion(*ed, cmd)) editor_view_.reveal_cursor();
     } else if (cmd == "add_cursor_above" || cmd == "add_cursor_below") {
@@ -1078,8 +1087,9 @@ App::Layout App::compute_layout() const {
 
     Layout l{};
 
-    // Status bar: full width at the bottom; Command Center row on top.
-    float status_h = StatusBar::HEIGHT;
+    // Status bar: full width at the bottom; Command Center row on top. Hidden: its
+    // height goes to the editor, panels and monitor strip adapt.
+    float status_h = status_bar_on_ ? StatusBar::HEIGHT : 0.0f;
     l.status_bar = {0, fh - status_h, fw, status_h};
     float top = show_command_center_ ? CommandCenter::HEIGHT : 0.0f;
     l.title_bar = {0, 0, fw, top};
@@ -1454,7 +1464,7 @@ void App::render() {
     if (layout.terminal.h > 0) clipped(bottom_panel(), layout.terminal);
     CursorFx::get().render(renderer_);  // in-flight cursor smear and particles
     if (layout.monitor.h > 0) clipped(monitor_bar_, layout.monitor);
-    clipped(status_bar_, layout.status_bar);
+    if (layout.status_bar.h > 0) clipped(status_bar_, layout.status_bar);
     if (layout.title_bar.h > 0) clipped(command_center_, layout.title_bar);
     if (Splitter sp = splitter_drag_ != Splitter::None ? splitter_drag_ : splitter_hover_; sp != Splitter::None) {
         Color c = theme_.accent;
@@ -1925,6 +1935,12 @@ bool App::run_motion(Editor& ed, const std::string& cmd) {
     else if (name == "cursor_blank_line_down") cur.move_blank_line(buf, 1, select);
     else if (name == "cursor_word_left") cur.move_word_left(buf, select);
     else if (name == "cursor_word_right") cur.move_word_right(buf, select);
+    else if (name == "delete_word_left") ed.delete_word_backward();
+    else if (name == "delete_word_right") ed.delete_word_forward();
+    else if (name == "delete_boundary_left") ed.delete_4coder(-1, false);
+    else if (name == "delete_boundary_right") ed.delete_4coder(1, false);
+    else if (name == "delete_snipe_left") ed.delete_4coder(-1, true);
+    else if (name == "delete_snipe_right") ed.delete_4coder(1, true);
     else if (name == "expand_selection") return ed.expand_selection();
     else if (name == "shrink_selection") return ed.shrink_selection();
     else if (name == "select_next_sibling") return ed.select_sibling(1);
@@ -2042,12 +2058,48 @@ void App::open_settings() {
                           [this] { return show_breadcrumbs_; }, "toggle_breadcrumbs"));
     rows.push_back(toggle("Command Center", "Search box with the file and workspace name above the tabs",
                           [this] { return show_command_center_; }, "toggle_command_center"));
+    rows.push_back(toggle("Status bar", "Branch, problems, tasks and cursor position at the bottom",
+                          [this] { return status_bar_on_; }, "toggle_status_bar"));
     rows.push_back({Row::Button, "Status bar items", "Show or hide individual items (also: right-click the status bar)",
                     [] { return std::string("Choose"); }, nullptr, [this](int) { settings_page_.close(); status_items_menu(); }});
     rows.push_back(toggle("Remote monitor", "Live CPU, RAM, disk and network of the SSH host",
                           [this] { return remote_monitor_; }, "toggle_remote_monitor"));
     rows.push_back(toggle("Local system monitor", "The same strip for this computer",
                           [this] { return local_monitor_; }, "toggle_local_monitor"));
+    // Terminal shell: "Default" (empty setting: $SHELL / PowerShell) and the shells installed here.
+    auto shell_choices = [] {
+        std::vector<std::string> opts{""};
+#ifdef _WIN32
+        std::error_code ec;
+        const char* pf = std::getenv("ProgramFiles");
+        if (pf && fs::exists(fs::path(pf) / "PowerShell" / "7" / "pwsh.exe", ec)) opts.push_back("pwsh.exe -NoLogo");
+        opts.push_back("powershell.exe -NoLogo");  // always present on Windows 10/11
+        opts.push_back("cmd.exe");
+#else
+        for (const char* sh : {"/bin/bash", "/bin/zsh", "/usr/bin/fish", "/bin/fish", "/bin/sh"}) {
+            std::error_code ec;
+            if (fs::exists(sh, ec) && std::find(opts.begin(), opts.end(), sh) == opts.end()) opts.push_back(sh);
+        }
+#endif
+        return opts;
+    };
+    rows.push_back({Row::Choice, "Terminal shell", "Shell for new terminals (Default: $SHELL, or PowerShell on Windows)",
+                    [this] {
+                        std::string spec = themes_.setting("terminal_shell");
+                        return spec.empty() ? std::string("Default") : spec;
+                    }, nullptr,
+                    [this, shell_choices](int d) {
+                        std::vector<std::string> opts = shell_choices();
+                        std::string cur = themes_.setting("terminal_shell");
+                        auto it = std::find(opts.begin(), opts.end(), cur);
+                        int n = static_cast<int>(opts.size());
+                        int i = it == opts.end() ? 0 : static_cast<int>(it - opts.begin());
+                        i = ((i + (d == 0 ? 1 : d)) % n + n) % n;
+                        const std::string& pick = opts[static_cast<size_t>(i)];
+                        themes_.set_setting("terminal_shell", "\"" + pick + "\"");
+                        set_status_message("Terminal shell: " + (pick.empty() ? std::string("Default") : pick) +
+                                           " (new terminals)");
+                    }});
     rows.push_back(toggle("Inline git blame", "Author and commit at the end of the cursor line",
                           [this] { return editor_view_.blame(); }, "toggle_blame"));
     rows.push_back(toggle("Debug: inline values", "Variable values at line ends while paused",
@@ -2533,6 +2585,12 @@ void App::register_commands() {
         add(name, label, "");
         add(std::string(name) + "_select", std::string(label) + " Select", "");
     }
+    add("delete_word_left",        "Delete Word Left (VS Code)", "");
+    add("delete_word_right",       "Delete Word Right (VS Code)", "");
+    add("delete_boundary_left",    "Delete to Word Boundary Left (4coder)", "");
+    add("delete_boundary_right",   "Delete to Word Boundary Right (4coder)", "");
+    add("delete_snipe_left",       "Delete Token Left (4coder snipe)", "");
+    add("delete_snipe_right",      "Delete Token Right (4coder snipe)", "");
     add("expand_selection",        "Expand Selection (syntax)", "");
     add("shrink_selection",        "Shrink Selection (syntax)", "");
     add("select_next_sibling",     "Select Next Sibling Node",  "");
@@ -2580,6 +2638,7 @@ void App::register_commands() {
     add("toggle_word_wrap",        "View: Toggle Word Wrap",    "Alt+Z");
     add("toggle_minimap",          "View: Toggle Minimap",      "");
     add("toggle_breadcrumbs",      "View: Toggle Breadcrumbs",  "");
+    add("toggle_status_bar",       "View: Toggle Status Bar",   "");
     add("toggle_pets",             "View: Toggle Pets",         "");
     add("toggle_animations",       "Preferences: Toggle Animations", "");
     add("toggle_opaque_popups",    "Preferences: Toggle Opaque Popups", "");

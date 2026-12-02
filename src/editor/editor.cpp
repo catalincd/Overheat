@@ -400,6 +400,41 @@ void Editor::delete_word_forward() {
     on_text_changed();
 }
 
+// 4coder deletes (Overheat keymap): erase from each cursor to the boundary `dir` hops to,
+// alphanumeric runs in code and whitespace-separated tokens in plain text (Ctrl), or the
+// "snipe" run next to the cursor (Alt). A non-empty selection is simply erased.
+void Editor::delete_4coder(int dir, bool snipe) {
+    if (read_only_) return;
+    buffer_.begin_undo_group();
+    auto& sels = cursors_.selections();
+    auto indices = reverse_sorted_indices(sels, buffer_);
+    std::vector<Position> new_positions;
+    for (size_t idx : indices) {
+        const Selection& sel = sels[idx];
+        size_t from, to;
+        if (!sel.empty()) {
+            from = buffer_.offset_of(sel.min().line, sel.min().col);
+            to = buffer_.offset_of(sel.max().line, sel.max().col);
+        } else {
+            size_t offset = buffer_.offset_of(sel.head.line, sel.head.col);
+            size_t other = snipe ? cursors_.snipe_offset(buffer_, offset, dir)
+                                 : cursors_.boundary_offset(buffer_, offset,
+                                       is_code() ? motion::Boundary::AlphaNumeric : motion::Boundary::Whitespace, dir);
+            from = std::min(offset, other);
+            to = std::max(offset, other);
+        }
+        if (to > from) buffer_.erase(from, to - from);
+        new_positions.push_back(buffer_.position_of(from));
+    }
+    buffer_.end_undo_group();
+    std::reverse(new_positions.begin(), new_positions.end());
+    if (!new_positions.empty()) {
+        cursors_.set_primary(new_positions[0]);
+        for (size_t i = 1; i < new_positions.size(); ++i) cursors_.add_cursor(new_positions[i]);
+    }
+    on_text_changed();
+}
+
 void Editor::delete_line() {
     if (read_only_) return;
     buffer_.begin_undo_group();
@@ -1088,6 +1123,24 @@ bool same_selections(const std::vector<Selection>& a, const std::vector<Selectio
 
 bool same_range(TSNode n, size_t a, size_t b) { return ts_node_start_byte(n) == a && ts_node_end_byte(n) == b; }
 
+bool is_space_byte(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; }
+
+// Content strictly inside a bracket-delimited node, trimmed of leading/trailing whitespace
+// and newlines (VS Code's "inside the brackets" step). False when the node is not delimited
+// by an opening bracket / quote and its matching closer.
+bool bracket_content(TSNode n, const TextBuffer& buf, size_t& cs, size_t& ce) {
+    if (ts_node_is_null(n)) return false;
+    size_t s = ts_node_start_byte(n), e = ts_node_end_byte(n);
+    if (e < s + 2) return false;  // no content (or only a delimiter) inside
+    char close = closer_for(buf.char_at(s));
+    if (!close || buf.char_at(e - 1) != close) return false;
+    cs = s + 1;
+    ce = e - 1;
+    while (cs < ce && is_space_byte(buf.char_at(cs))) cs++;
+    while (ce > cs && is_space_byte(buf.char_at(ce - 1))) ce--;
+    return true;
+}
+
 // The named node a selection stands for: the smallest named node covering it, raised
 // to the outermost ancestor with the same range (an identifier that is a whole
 // expression statement's operand stays itself, but a lone child spanning its parent
@@ -1130,7 +1183,19 @@ bool Editor::expand_selection() {
             out.push_back(sel);
             continue;
         }
-        out.push_back({buffer_.position_of(ts_node_start_byte(n)), buffer_.position_of(ts_node_end_byte(n))});
+        size_t ns = ts_node_start_byte(n), ne = ts_node_end_byte(n);
+        size_t cs = 0, ce = 0;
+        if (bracket_content(n, buffer_, cs, ce)) {
+            // VS Code's "inside the brackets" step: from a bracket-delimited node select the
+            // trimmed content, and only from there the whole node including the delimiters.
+            if (cs == a && ce == b) {
+                out.push_back({buffer_.position_of(ns), buffer_.position_of(ne)});
+            } else {
+                out.push_back({buffer_.position_of(cs), buffer_.position_of(ce)});
+            }
+            continue;
+        }
+        out.push_back({buffer_.position_of(ns), buffer_.position_of(ne)});
     }
     cursors_.set_selections(std::move(out));
     if (same_selections(cursors_.selections(), before)) return true;  // already the whole file
@@ -1163,6 +1228,12 @@ bool Editor::shrink_selection() {
             continue;
         }
         bool head_first = sel.head < sel.anchor;
+        size_t cs = 0, ce = 0;
+        if (bracket_content(n, buffer_, cs, ce) && !(cs == a && ce == b)) {
+            // A bracket-delimited node shrinks back to its trimmed content.
+            out.push_back({buffer_.position_of(cs), buffer_.position_of(ce)});
+            continue;
+        }
         while (ts_node_named_child_count(n) > 0 && same_range(n, a, b))
             n = ts_node_named_child(n, head_first ? 0 : ts_node_named_child_count(n) - 1);
         if (same_range(n, a, b)) {

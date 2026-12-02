@@ -61,6 +61,7 @@ std::string last_line(const std::string& s) {
 
 void App::setup_status_bar() {
     show_command_center_ = themes_.setting("command_center") != "false";
+    status_bar_on_ = themes_.setting("status_bar") != "false";
     status_bar_.set_hidden(parse_list(themes_.setting("status_bar_hidden")));
     status_bar_.set_on_click([this](const std::string& id) { status_click(id); });
     command_center_.set_on_click([this] { handle_command("command_palette_files"); });
@@ -90,6 +91,10 @@ bool App::status_command(const std::string& cmd) {
     if (cmd == "toggle_command_center") {
         show_command_center_ = !show_command_center_;
         themes_.set_setting("command_center", show_command_center_ ? "true" : "false");
+    } else if (cmd == "toggle_status_bar") {
+        status_bar_on_ = !status_bar_on_;
+        themes_.set_setting("status_bar", status_bar_on_ ? "true" : "false");
+        set_status_message(std::string("Status bar ") + (status_bar_on_ ? "on" : "off"));
     } else if (cmd == "status_bar_items") {
         status_items_menu();
     } else if (cmd == "problems") {

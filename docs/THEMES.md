@@ -23,6 +23,7 @@ each theme straight away, and `Escape` goes back to the theme you had before.
 | Catppuccin Mocha | dark | Catppuccin | [catppuccin/vscode](https://github.com/catppuccin/vscode), [catppuccin/palette](https://github.com/catppuccin/palette) | MIT |
 | Catppuccin Latte | light | Catppuccin | [catppuccin/vscode](https://github.com/catppuccin/vscode), [catppuccin/palette](https://github.com/catppuccin/palette) | MIT |
 | Tokyo Night | dark | Tokyo Night | [enkia/tokyo-night-vscode-theme](https://github.com/enkia/tokyo-night-vscode-theme) | MIT |
+| Tokyo Night Day | light | Tokyo Night Day | [enkia/tokyo-night-vscode-theme](https://github.com/enkia/tokyo-night-vscode-theme) | MIT |
 | Gruvbox Dark | dark | the "Gruvbox Material" palette used by the popular Sublime Text port | [sainnhe/gruvbox-material](https://github.com/sainnhe/gruvbox-material) (after morhetz/gruvbox) | MIT |
 | Gruvbox Dark Hard | dark | Gruvbox Dark with the `dark0_hard` background | [morhetz/gruvbox](https://github.com/morhetz/gruvbox) | MIT |
 | Gruvbox Dark Soft | dark | Gruvbox Dark with the `dark0_soft` background | [morhetz/gruvbox](https://github.com/morhetz/gruvbox) | MIT |

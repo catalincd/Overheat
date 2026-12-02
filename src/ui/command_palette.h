@@ -28,6 +28,11 @@ public:
         std::vector<uint32_t> icons;
         std::function<void(const std::string& query)> on_query;
         bool server_filtered = false;
+        // Browsers (the folder picker): Backspace on an empty query, Tab on an item, and
+        // `continues` for a picker that replaces the one just accepted (no open animation).
+        std::function<void()> on_backspace_empty;
+        std::function<void(int index)> on_tab;
+        bool continues = false;
     };
     void pick(PickOptions opts);
     // Replace a live picker's items (e.g. workspace symbols arriving for the query).
@@ -42,6 +47,11 @@ public:
     bool is_visible() const { return visible_; }
 
     void set_commands(std::vector<Command> cmds) { commands_ = std::move(cmds); }
+    // Recently run commands (by name), listed first; the callback saves the list.
+    void set_recent_commands(std::vector<std::string> names, std::function<void(const std::vector<std::string>&)> on_change) {
+        recent_cmds_ = std::move(names);
+        on_recent_cmds_ = std::move(on_change);
+    }
     void set_file_list(std::vector<fs::path> files) { file_list_ = std::move(files); }
     void set_root(fs::path root) { root_ = std::move(root); }
     // Recently opened files, newest first: listed first in Quick Open.
@@ -86,6 +96,8 @@ private:
     anim::Wobble wobble_;
     int first_visible_ = 0;
     int last_previewed_ = -1;
+    std::vector<std::string> recent_cmds_;  // names, newest first (ui/recent_commands.h)
+    std::function<void(const std::vector<std::string>&)> on_recent_cmds_;
     void select(int index);
 
     void update_filter();

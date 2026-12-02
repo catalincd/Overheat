@@ -272,6 +272,17 @@ void CursorSet::move_boundary(const TextBuffer& buf, int dir, motion::Boundary b
     update_preferred_col();
 }
 
+size_t CursorSet::boundary_offset(const TextBuffer& buf, size_t offset, motion::Boundary b, int dir) const {
+    size_t total = buf.length();
+    LineCursor at(buf);
+    return dir < 0 ? motion::seek_left(at, total, offset, b) : motion::seek_right(at, total, offset, b);
+}
+
+size_t CursorSet::snipe_offset(const TextBuffer& buf, size_t offset, int dir) const {
+    LineCursor at(buf);
+    return motion::snipe(at, buf.length(), offset, dir);
+}
+
 void CursorSet::move_blank_line(const TextBuffer& buf, int dir, bool select) {
     size_t n = buf.line_count();
     auto blank = [&](size_t line) {

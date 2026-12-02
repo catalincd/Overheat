@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(overheat VERSION 0.3.1 LANGUAGES C CXX)
+project(overheat VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -140,6 +140,8 @@ set(OVERHEAT_SOURCES
     src/keys.cpp
     src/script.cpp
     src/theme.cpp
+    src/paths.cpp
+    src/folder_picker.cpp
     src/theme_builtin.cpp
     src/vfs.cpp
     src/fonts.cpp
@@ -285,6 +287,20 @@ foreach(seed 1 2 3)
     add_test(NAME motion_test_${seed} COMMAND motion_test ${seed})
 endforeach()
 
+add_executable(recent_commands_test tests/recent_commands_test.cpp)
+target_include_directories(recent_commands_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME recent_commands_test COMMAND recent_commands_test)
+
+add_executable(folder_picker_test tests/folder_picker_test.cpp src/folder_picker.cpp)
+target_include_directories(folder_picker_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(folder_picker_test PRIVATE PkgConfig::FREETYPE)
+add_test(NAME folder_picker_test COMMAND folder_picker_test)
+
+add_executable(paths_test tests/paths_test.cpp src/paths.cpp)
+target_include_directories(paths_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paths_test PRIVATE PkgConfig::FREETYPE)
+add_test(NAME paths_test COMMAND paths_test ${CMAKE_BINARY_DIR}/paths_test_dir)
+
 add_executable(workspace_test tests/workspace_test.cpp src/workspace_store.cpp)
 target_include_directories(workspace_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(workspace_test PRIVATE PkgConfig::FREETYPE)
@@ -328,6 +344,13 @@ foreach(f /usr/bin/ls /usr/bin/cmake /bin/sh)
     endif()
 endforeach()
 add_test(NAME file_check_test COMMAND file_check_test ${CMAKE_BINARY_DIR}/file_check_test_dir ${FILE_CHECK_SAMPLES})
+add_executable(syntax_selection_test tests/syntax_selection_test.cpp src/editor/buffer.cpp src/editor/editor.cpp src/editor/cursor.cpp src/editor/syntax.cpp src/editor/indent.cpp src/editor/indent_editor.cpp src/git/repository.cpp src/vfs.cpp)
+target_include_directories(syntax_selection_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(syntax_selection_test PRIVATE PkgConfig::FREETYPE tree_sitter ts_grammars PkgConfig::LIBGIT2 PkgConfig::LIBSSH2 pthread)
+target_compile_options(syntax_selection_test PRIVATE -fsanitize=address,undefined)
+target_link_options(syntax_selection_test PRIVATE -fsanitize=address,undefined)
+add_test(NAME syntax_selection_test COMMAND syntax_selection_test)
+
 add_executable(indent_test tests/indent_test.cpp src/editor/indent.cpp src/editor/buffer.cpp src/editor/syntax.cpp)
 target_include_directories(indent_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(indent_test PRIVATE PkgConfig::FREETYPE tree_sitter ts_grammars)

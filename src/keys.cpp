@@ -94,6 +94,8 @@ void KeyMap::init_defaults(const std::string& preset) {
         // moves lines, handled by the editor view); smart select on Shift+Alt+Left/Right.
         motion(SDLK_LEFT,  KeyMod::Ctrl,                "cursor_word_left");
         motion(SDLK_RIGHT, KeyMod::Ctrl,                "cursor_word_right");
+        bind(SDLK_BACKSPACE, KeyMod::Ctrl,              "delete_word_left");
+        bind(SDLK_DELETE,    KeyMod::Ctrl,              "delete_word_right");
         bind(SDLK_RIGHT, KeyMod::Alt | KeyMod::Shift,   "expand_selection");
         bind(SDLK_LEFT,  KeyMod::Alt | KeyMod::Shift,   "shrink_selection");
     } else {
@@ -112,6 +114,12 @@ void KeyMap::init_defaults(const std::string& preset) {
         motion(SDLK_RIGHT, KeyMod::Ctrl | KeyMod::Alt,  "cursor_token_right");
         motion(SDLK_UP,    KeyMod::Ctrl,                "cursor_blank_line_up");
         motion(SDLK_DOWN,  KeyMod::Ctrl,                "cursor_blank_line_down");
+        // Deletes after 4coder: Ctrl erases to the boundary Ctrl+Left/Right would hop to,
+        // Alt "snipes" the whitespace or token run next to the cursor.
+        bind(SDLK_BACKSPACE, KeyMod::Ctrl,              "delete_boundary_left");
+        bind(SDLK_DELETE,    KeyMod::Ctrl,              "delete_boundary_right");
+        bind(SDLK_BACKSPACE, KeyMod::Alt,               "delete_snipe_left");
+        bind(SDLK_DELETE,    KeyMod::Alt,               "delete_snipe_right");
         bind(SDLK_UP,    KeyMod::Alt | KeyMod::Shift,   "expand_selection");
         bind(SDLK_DOWN,  KeyMod::Alt | KeyMod::Shift,   "shrink_selection");
     }

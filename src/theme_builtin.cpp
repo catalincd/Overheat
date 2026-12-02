@@ -971,6 +971,79 @@ git.untracked = "#449dab"
 git.ignored = "#515670"
 )";
 
+const char* TOKYO_NIGHT_DAY = R"(
+name = "Tokyo Night Day"
+dark = false
+editor.background = "#e1e2e7"
+editor.foreground = "#3760bf"
+editor.current_line = "#d0d5e3"
+editor.selection = "#b7c1e3"
+editor.cursor = "#3760bf"
+editor.bracket_match = "#2e7de9"
+editor.find_match = "#2e7de966"
+editor.find_match_active = "#2e7de9aa"
+editor.indent_guide = "#cdd0dd"
+gutter.background = "#e1e2e7"
+gutter.line_number = "#a8aecb"
+gutter.line_number_active = "#3760bf"
+sidebar.background = "#d0d5e3"
+sidebar.selection = "#b7c1e3"
+tabs.background = "#d0d5e3"
+tabs.active_background = "#e1e2e7"
+tabs.active_foreground = "#3760bf"
+tabs.inactive_foreground = "#848cb5"
+status.background = "#d0d5e3"
+status.foreground = "#848cb5"
+terminal.background = "#e1e2e7"
+terminal.foreground = "#3760bf"
+terminal.ansi0 = "#a8aecb"
+terminal.ansi1 = "#f52a65"
+terminal.ansi2 = "#587539"
+terminal.ansi3 = "#8c6c3e"
+terminal.ansi4 = "#2e7de9"
+terminal.ansi5 = "#9854f1"
+terminal.ansi6 = "#007197"
+terminal.ansi7 = "#848cb5"
+terminal.ansi8 = "#a8aecb"
+terminal.ansi9 = "#f52a65"
+terminal.ansi10 = "#587539"
+terminal.ansi11 = "#8c6c3e"
+terminal.ansi12 = "#2e7de9"
+terminal.ansi13 = "#9854f1"
+terminal.ansi14 = "#007197"
+terminal.ansi15 = "#6172b0"
+ui.accent = "#2e7de9"
+ui.foreground_muted = "#848cb5"
+ui.surface = "#d0d5e3"
+ui.surface_hover = "#b7c1e3"
+ui.input_background = "#d0d5e3"
+ui.border = "#848cb5"
+ui.shadow = "#2e7de966"
+ui.scrollbar = "#848cb533"
+syntax.comment = "#848cb5"
+syntax.keyword = "#9854f1"
+syntax.keyword_control = "#9854f1"
+syntax.string = "#587539"
+syntax.number = "#b15c00"
+syntax.constant = "#b15c00"
+syntax.function = "#2e7de9"
+syntax.type = "#007197"
+syntax.type_builtin = "#9854f1"
+syntax.operator = "#006a83"
+syntax.punctuation = "#006a83"
+syntax.property = "#007197"
+syntax.variable = "#3760bf"
+syntax.preprocessor = "#9854f1"
+diagnostic.error = "#f52a65"
+diagnostic.warning = "#8c6c3e"
+diagnostic.info = "#2e7de9"
+git.added = "#587539"
+git.modified = "#2e7de9"
+git.deleted = "#f52a65"
+git.untracked = "#587539"
+git.ignored = "#848cb5"
+)";
+
 // Gruvbox Dark, in the softer "Gruvbox Material" palette that the popular Sublime Text
 // port uses (sainnhe/gruvbox-material, MIT; after morhetz/gruvbox). Matched against a
 // Sublime screenshot: warm grey #292828 background, beige text, purple imports and
@@ -1591,7 +1664,7 @@ const std::vector<const char*>& builtin_theme_sources() {
     static const std::vector<const char*> sources = {
         DARK_PLUS, LIGHT_PLUS, ONE_DARK_PRO, DRACULA, GITHUB_DARK, GITHUB_LIGHT, MONOKAI,
         SOLARIZED_DARK, SOLARIZED_LIGHT, NORD, CATPPUCCIN_MOCHA, CATPPUCCIN_LATTE,
-        TOKYO_NIGHT, GRUVBOX_DARK, GRUVBOX_DARK_HARD, GRUVBOX_DARK_SOFT, GRUVBOX_LIGHT,
+        TOKYO_NIGHT, TOKYO_NIGHT_DAY, GRUVBOX_DARK, GRUVBOX_DARK_HARD, GRUVBOX_DARK_SOFT, GRUVBOX_LIGHT,
         GRUVBOX_LIGHT_HARD, GRUVBOX_LIGHT_SOFT, AYU_LIGHT, NIGHT_OWL, CYBERPUNK_NEON,
         KITSUNE, KITSUNE_LIGHT,
     };

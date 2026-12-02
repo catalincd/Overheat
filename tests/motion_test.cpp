@@ -134,6 +134,41 @@ static void test_cursor_set() {
     CHECK(sel_str(c) == "[1:3-1:3]", "crosses the newline: %s", sel_str(c).c_str());
 }
 
+static void test_snipe() {
+    // "foo.bar  baz": backward from the end of "bar" takes "bar"; from after the spaces,
+    // the spaces; from after "." the punctuation run.
+    const std::string s = "foo.bar  baz";
+    CHECK(motion::snipe(s, 7, -1) == 4, "snipe back over a word: %zu", motion::snipe(s, 7, -1));
+    CHECK(motion::snipe(s, 9, -1) == 7, "snipe back over whitespace: %zu", motion::snipe(s, 9, -1));
+    CHECK(motion::snipe(s, 4, -1) == 3, "snipe back over punctuation: %zu", motion::snipe(s, 4, -1));
+    CHECK(motion::snipe(s, 0, -1) == 0, "snipe back at start stays");
+    CHECK(motion::snipe(s, 0, 1) == 3, "snipe forward over a word: %zu", motion::snipe(s, 0, 1));
+    CHECK(motion::snipe(s, 7, 1) == 9, "snipe forward over whitespace: %zu", motion::snipe(s, 7, 1));
+    CHECK(motion::snipe(s, 3, 1) == 4, "snipe forward over punctuation: %zu", motion::snipe(s, 3, 1));
+    CHECK(motion::snipe(s, s.size(), 1) == s.size(), "snipe forward at end stays");
+    CHECK(motion::snipe("a->b", 3, -1) == 1, "punctuation run '->' is one snipe");
+}
+
+static void test_wrap_mapping() {
+    // "aaaa bbbb" wraps into visual rows [0,5) "aaaa " and [5,9) "bbbb".
+    const std::string text = "aaaa bbbb";
+    const std::vector<size_t> segs{0, 5};
+    CHECK(motion::visual_key(text, segs, 2).row == 0 && motion::visual_key(text, segs, 2).col == 2, "row 0 col 2");
+    CHECK(motion::visual_key(text, segs, 5).row == 1 && motion::visual_key(text, segs, 5).col == 0,
+          "a row's first byte is col 0 of that row");
+    CHECK(motion::visual_key(text, segs, 7).col == 2, "col is relative to the row start");
+    CHECK(motion::visual_key(text, segs, 9).row == 1 && motion::visual_key(text, segs, 9).col == 4, "line end");
+    // Down from row 0 col 2 lands on row 1 col 2, not on the row start.
+    CHECK(motion::visual_byte(text, segs, 1, 2) == 7, "row 1 col 2 -> byte 7: %zu", motion::visual_byte(text, segs, 1, 2));
+    CHECK(motion::visual_byte(text, segs, 1, 99) == 9, "past the last row's end clamps to the line end");
+    CHECK(motion::visual_byte(text, segs, 0, 99) == 4, "past a wrapped row's end stays on that row: %zu",
+          motion::visual_byte(text, segs, 0, 99));
+    CHECK(motion::visual_byte(text, segs, 0, 0) == 0, "row 0 col 0");
+    // No wrap: single segment, the column is the line's display column.
+    CHECK(motion::visual_key("abc", {0}, 1).row == 0 && motion::visual_key("abc", {0}, 1).col == 1, "no wrap key");
+    CHECK(motion::visual_byte("abc", {0}, 0, 2) == 2, "no wrap byte");
+}
+
 static void test_random(uint32_t seed) {
     std::mt19937 rng(seed);
     const char* pieces[] = {"a", "Z", "_", " ", "\n", ".", "(", "9", "é", "€", "\t", "xY", "AB"};
@@ -161,6 +196,8 @@ int main(int argc, char** argv) {
     test_seeks();
     test_blank_lines();
     test_cursor_set();
+    test_snipe();
+    test_wrap_mapping();
     test_random(seed);
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

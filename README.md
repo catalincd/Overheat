@@ -168,7 +168,7 @@ Grab the latest build from **[Releases](https://github.com/catalincd/Overheat/re
 | Platform | Package | Install |
 |---|---|---|
 | **Windows 10/11** | `Overheat-<ver>-win64-setup.exe` | Run the installer. It can add Start menu and desktop shortcuts, "Open with Overheat" in Explorer, and PATH |
-| | `Overheat-<ver>-win64-portable.zip` | Unzip anywhere and run `overheat.exe` |
+| | `Overheat-<ver>-win64-portable.zip` | Unzip anywhere and run `overheat.exe`; settings stay in `Overheat\data` (portable mode) |
 | **Linux (any distro)** | `Overheat-<ver>-x86_64.AppImage` | `chmod +x Overheat-*.AppImage && ./Overheat-*.AppImage` |
 | | `overheat-<ver>-linux-x86_64.tar.gz` | Extract, then `./install.sh` (to `~/.local`) or `sudo ./install.sh` (to `/usr/local`) |
 | **Debian / Ubuntu** | `overheat_<ver>_amd64.deb` | `sudo apt install ./overheat_*_amd64.deb` |
@@ -343,7 +343,7 @@ the container details.
 
 ## ⚙️ Configuration
 
-Settings live in `~/.config/overheat/` (Linux) or `%APPDATA%\Overheat\` (Windows). The settings page
+Settings live in `~/.config/overheat/` (Linux) or `%APPDATA%\Overheat\` (Windows), or in a `data` folder next to the executable when a `portable.txt` file sits beside it (portable mode; the Windows zip ships one). The settings page
 (<kbd>Ctrl</kbd>+<kbd>,</kbd>) edits them for you; the files are plain text:
 
 ```toml
@@ -372,6 +372,7 @@ terminal_shell = "pwsh -NoLogo"      # any shell; default: $SHELL / PowerShell
 remote_monitor = true                # host stats strip while on Remote-SSH
 local_monitor = false                # the same strip for this computer
 command_center = true                # search box above the tabs; false for a minimal look
+status_bar = true                    # View: Toggle Status Bar; false hides the bar
 status_bar_hidden = "encoding,eol"   # status bar items to hide: remote, branch, sync, problems,
                                      # tasks, task, position, indent, encoding, eol, language, lsp, bell
 tab_width = 4                        # columns per indent level and per tab

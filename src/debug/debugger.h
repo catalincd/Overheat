@@ -151,9 +151,12 @@ public:
         bool loading = false, loaded = false;
         std::string error;
         int64_t total_indexed = 0;  // when only the first page was fetched
+        bool loading_more = false;  // a later page ("... N more") is on its way
     };
     // Children of a reference, fetching them if needed (nullptr until requested).
     const Children* children(int64_t ref, bool fetch = true);
+    // Fetch the next page of a large array's indexed children ("... N more" row).
+    void load_more(int64_t ref);
     // Display value: the adapter's value, a summary (Option -> "Some(..)"), or the type.
     std::string display_value(const DebugVariable& v) const;
     // Expansion state by tree path ("Locals/inv/items_"), kept across steps.

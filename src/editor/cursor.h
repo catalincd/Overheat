@@ -29,6 +29,12 @@ public:
     // 4coder-style motions: by `motion::Boundary` runs (dir -1 / +1), and to the
     // previous / next blank line (Ctrl+Up/Down).
     void move_boundary(const TextBuffer& buf, int dir, motion::Boundary b, bool select = false);
+    // Byte offset of the boundary `dir` hops to from `offset` (start of the previous run for
+    // -1, end of the next run for +1); the 4coder-style deletes erase the run between the
+    // cursor and this offset.
+    size_t boundary_offset(const TextBuffer& buf, size_t offset, motion::Boundary b, int dir) const;
+    // ... and of the 4coder "snipe" run (motion::snipe) next to `offset`.
+    size_t snipe_offset(const TextBuffer& buf, size_t offset, int dir) const;
     void move_blank_line(const TextBuffer& buf, int dir, bool select = false);
 
     void select_all(const TextBuffer& buf);

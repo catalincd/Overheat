@@ -2,6 +2,7 @@
 // per-workspace settings, the "this folder is in a workspace" hint and the
 // welcome screen. A workspace is only ever opened because the user picked it.
 #include "app.h"
+#include "folder_picker.h"
 #include "platform/platform.h"
 #include <algorithm>
 #include <cmath>
@@ -520,38 +521,8 @@ void App::save_workspace_as(const std::string& suggested) {
 }
 
 void App::add_folder_to_workspace() {
-    // Suggest sibling folders of the current root; any path can be typed.
-    std::vector<fs::path> dirs;
-    fs::path parent = project_root_.parent_path();
-    std::vector<Vfs::DirEntry> items;
-    if (vfs_->list(parent, items))
-        for (auto& it : items) {
-            fs::path p = parent / it.name;
-            if (!it.is_dir || it.name.empty() || it.name[0] == '.' || p == project_root_) continue;
-            if (std::find(extra_roots_.begin(), extra_roots_.end(), p) != extra_roots_.end()) continue;
-            dirs.push_back(p);
-        }
-    std::sort(dirs.begin(), dirs.end());
-    std::vector<std::string> labels;
-    for (auto& d : dirs) labels.push_back(pretty_folder(d.generic_string()));
-    CommandPalette::PickOptions opts;
-    opts.placeholder = "Add folder to workspace (pick, or type a path)";
-    opts.items = labels;
-    opts.allow_free_text = true;
-    opts.on_pick = [this, dirs](int i, const std::string& q) {
-        fs::path p;
-        if (i >= 0) p = dirs[static_cast<size_t>(i)];
-        else if (!q.empty()) {
-            p = vfs_->is_remote() ? fs::path(q) : expand_home(q);
-            if (p.is_relative()) p = project_root_.parent_path() / p;
-        }
-        if (p.empty()) return;
-        p = p.lexically_normal();
-        std::vector<Vfs::DirEntry> probe;
-        if (!vfs_->list(p, probe)) {
-            set_status_message("Not a folder: " + p.string(), 6.0f);
-            return;
-        }
+    // Browse from the current root's parent (siblings are the usual pick); any path can be typed.
+    browse_folder(project_root_.parent_path(), "Add folder to workspace", [this](const fs::path& p) {
         if (p == project_root_ || std::find(extra_roots_.begin(), extra_roots_.end(), p) != extra_roots_.end()) {
             set_status_message("Already in the workspace");
             return;
@@ -567,8 +538,7 @@ void App::add_folder_to_workspace() {
         } else {
             set_status_message("Added " + p.filename().string() + ". Save Workspace As... keeps this set", 8.0f);
         }
-    };
-    command_palette_.pick(std::move(opts));
+    });
 }
 
 void App::close_workspace(bool keep_tabs) {
@@ -633,21 +603,8 @@ void App::delete_workspace() {
 }
 
 void App::open_folder_prompt() {
-    CommandPalette::PickOptions opts;
     std::string where = remote_active_ ? " on " + remote_target_.alias : "";
-    opts.placeholder = "Open folder" + where + " (absolute, ~/..., or relative to " +
-                       pretty_folder(project_root_.parent_path().generic_string()) + ")";
-    opts.allow_free_text = true;
-    opts.on_pick = [this](int, const std::string& q) {
-        if (q.empty()) return;
-        fs::path p = remote_active_ ? fs::path(q) : expand_home(q);
-        if (p.is_relative()) p = project_root_.parent_path() / p;
-        p = p.lexically_normal();
-        std::vector<Vfs::DirEntry> probe;
-        if (!vfs_->list(p, probe)) {
-            set_status_message("Not a folder: " + p.string(), 6.0f);
-            return;
-        }
+    browse_folder(project_root_, "Open folder" + where, [this](const fs::path& p) {
         confirm_discard("Open Folder", [this, p] {
             // Opening a folder never loads a workspace; it may only point one out.
             if (workspace_) close_workspace(true);
@@ -658,7 +615,64 @@ void App::open_folder_prompt() {
             update_workspace_hint(true);
             update_window_title();
         });
+    });
+}
+
+// A browsable folder list on the command palette, like VS Code's simple file dialog
+// (also its Remote-SSH picker): the first row opens the folder being shown, ".." and
+// the subfolders go into them (Enter or Tab), files are listed muted, Backspace on an
+// empty filter goes up, and a typed path (~/..., absolute, or relative) jumps there.
+// Lists through the VFS, so it browses the SSH host on a remote connection.
+void App::browse_folder(const fs::path& start, const std::string& title, std::function<void(const fs::path&)> done,
+                        bool continues) {
+    constexpr uint32_t ICON_FOLDER = 0xEA83, ICON_FILE = 0xEA7B, ICON_CHECK = 0xEAB2, ICON_UP = 0xEAA1;
+    fs::path dir = start.empty() ? fs::path("/") : start.lexically_normal();
+    std::vector<Vfs::DirEntry> raw;
+    if (!vfs_->list(dir, raw)) {
+        set_status_message("Cannot list " + dir.string(), 6.0f);
+        if (dir != folder_picker::up(dir)) return browse_folder(folder_picker::up(dir), title, done, continues);
+        return;
+    }
+    std::vector<folder_picker::Entry> listed;
+    for (auto& e : raw) listed.push_back({e.name, e.is_dir});
+    listed = folder_picker::sorted(std::move(listed));
+    // Rows: 0 = open this folder, 1 = "..", then the entries.
+    CommandPalette::PickOptions opts;
+    std::string shown = folder_picker::short_path(pretty_folder(dir.generic_string()), 48);
+    opts.placeholder = title + ": " + shown + "  (Enter: in/open, Backspace: up, or type a path)";
+    opts.items = {"Open " + shown, ".."};
+    opts.details = {"Enter", "up"};
+    opts.icons = {ICON_CHECK, ICON_UP};
+    for (auto& e : listed) {
+        opts.items.push_back(e.is_dir ? e.name + "/" : e.name);
+        opts.details.push_back(e.is_dir ? "" : "file");
+        opts.icons.push_back(e.is_dir ? ICON_FOLDER : ICON_FILE);
+    }
+    opts.allow_free_text = true;
+    opts.continues = continues;
+    fs::path home = remote_active_ ? fs::path() : platform::home_dir();
+    auto go = [this, title, done](const fs::path& p) { browse_folder(p, title, done, true); };
+    opts.on_pick = [this, dir, listed, home, go, done](int i, const std::string& q) {
+        if (i == 0) return done(dir);
+        if (i == 1) return go(folder_picker::up(dir));
+        if (i >= 2) {
+            const auto& e = listed[static_cast<size_t>(i - 2)];
+            return go(e.is_dir ? dir / e.name : dir);  // a file: stay here
+        }
+        if (q.empty()) return go(dir);
+        fs::path p = folder_picker::resolve(q, dir, home);
+        std::vector<Vfs::DirEntry> probe;
+        if (!vfs_->list(p, probe)) {
+            set_status_message("Not a folder: " + p.string(), 6.0f);
+            return go(dir);
+        }
+        go(p);
     };
+    opts.on_tab = [dir, listed, go](int i) {
+        if (i == 1) go(folder_picker::up(dir));
+        else if (i >= 2 && listed[static_cast<size_t>(i - 2)].is_dir) go(dir / listed[static_cast<size_t>(i - 2)].name);
+    };
+    opts.on_backspace_empty = [dir, go] { go(folder_picker::up(dir)); };
     command_palette_.pick(std::move(opts));
 }
 

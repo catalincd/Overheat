@@ -1,4 +1,5 @@
 #include "ui/command_palette.h"
+#include "ui/recent_commands.h"
 #include "renderer/font_atlas.h"
 #include "renderer/renderer2d.h"
 #include "ui/file_icons.h"
@@ -32,7 +33,7 @@ void CommandPalette::build_files_view() {
 
 void CommandPalette::pick(PickOptions opts) {
     pick_ = std::move(opts);
-    if (!visible_) appear_.snap(0.0f), wobble_.kick();
+    if (!visible_ && !pick_.continues) appear_.snap(0.0f), wobble_.kick();
     visible_ = true;
     mode_ = Mode::Pick;
     query_.clear();
@@ -149,6 +150,21 @@ void CommandPalette::update_filter() {
                 filtered_.push_back({static_cast<int>(i), score, commands_[i].label,
                                      commands_[i].keybinding, true, {}});
         }
+        // Recently run commands first: newest first on an empty query; with a query they
+        // win ties of the fuzzy score.
+        auto name_of = [this](const MatchResult& m) -> const std::string& { return commands_[static_cast<size_t>(m.index)].name; };
+        if (query_.empty()) {
+            std::vector<std::string> names;
+            for (auto& m : filtered_) names.push_back(name_of(m));
+            std::vector<MatchResult> ordered;
+            for (size_t i : recent::order_empty(names, recent_cmds_)) ordered.push_back(filtered_[i]);
+            filtered_ = std::move(ordered);
+        } else {
+            std::stable_sort(filtered_.begin(), filtered_.end(), [&](const MatchResult& a, const MatchResult& b) {
+                if (a.score != b.score) return a.score > b.score;
+                return recent::rank(recent_cmds_, name_of(a)) < recent::rank(recent_cmds_, name_of(b));
+            });
+        }
     } else if (mode_ == Mode::Files) {
         for (size_t i = 0; i < files_view_.size(); i++) {
             const fs::path& f = files_view_[i];
@@ -173,11 +189,14 @@ void CommandPalette::update_filter() {
         }
     }
 
-    // Sort by score descending (stable keeps the natural order among ties)
-    std::stable_sort(filtered_.begin(), filtered_.end(),
-              [](const MatchResult& a, const MatchResult& b) {
-                  return a.score > b.score;
-              });
+    // Sort by score descending for non-Commands modes (Commands mode already
+    // handles recency-aware sorting above)
+    if (mode_ != Mode::Commands) {
+        std::stable_sort(filtered_.begin(), filtered_.end(),
+                  [](const MatchResult& a, const MatchResult& b) {
+                      return a.score > b.score;
+                  });
+    }
 
     // Clamp selected index
     if (selected_index_ >= static_cast<int>(filtered_.size())) {
@@ -331,6 +350,8 @@ bool CommandPalette::handle_key(const KeyEvent& e) {
                 if (mode_ == Mode::Commands) {
                     if (match.index >= 0 &&
                         match.index < static_cast<int>(commands_.size())) {
+                        recent::touch(recent_cmds_, commands_[static_cast<size_t>(match.index)].name);
+                        if (on_recent_cmds_) on_recent_cmds_(recent_cmds_);
                         auto fn = commands_[static_cast<size_t>(match.index)].execute;
                         hide();
                         if (fn) fn();
@@ -348,7 +369,10 @@ bool CommandPalette::handle_key(const KeyEvent& e) {
         }
 
         case SDLK_BACKSPACE:
-            if (query_.empty() && mode_ == Mode::Commands) {
+            if (query_.empty() && mode_ == Mode::Pick && pick_.on_backspace_empty) {
+                auto cb = pick_.on_backspace_empty;
+                cb();  // may replace pick_ (the folder picker goes up a level)
+            } else if (query_.empty() && mode_ == Mode::Commands) {
                 // Deleting the ">" goes back to Quick Open, as in VS Code.
                 mode_ = Mode::Files;
                 build_files_view();
@@ -371,6 +395,11 @@ bool CommandPalette::handle_key(const KeyEvent& e) {
             return true;
 
         case SDLK_TAB:
+            if (mode_ == Mode::Pick && pick_.on_tab && !filtered_.empty() && !(e.mods & KeyMod::Shift)) {
+                auto cb = pick_.on_tab;
+                cb(filtered_[static_cast<size_t>(selected_index_)].index);
+                return true;
+            }
             // Tab cycles through results (same as down)
             select(selected_index_ + ((e.mods & KeyMod::Shift) ? -1 : 1));
             return true;

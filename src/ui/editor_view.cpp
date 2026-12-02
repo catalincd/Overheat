@@ -824,6 +824,43 @@ Position EditorView::position_at(float x, float y) const {
     return {line, byte};
 }
 
+Position EditorView::visual_target(Position pos, int dir, size_t col) const {
+    const TextBuffer& buf = editor_->buffer();
+    std::string text = buf.line_text(pos.line);
+    size_t row = first_row(pos.line) + motion::visual_key(text, segments(text), pos.col).row;
+    if (dir < 0 ? row == 0 : row + 1 >= total_rows()) return pos;
+    row = dir < 0 ? row - 1 : row + 1;
+    auto [line, seg] = line_at_row(row);
+    std::string target = buf.line_text(line);
+    return {line, motion::visual_byte(target, segments(target), seg, col)};
+}
+
+void EditorView::move_visual(int dir, bool select) {
+    const TextBuffer& buf = editor_->buffer();
+    auto& sels = editor_->cursors().selections();
+    bool same = visual_heads_.size() == sels.size();
+    for (size_t i = 0; same && i < sels.size(); i++) same = sels[i].head == visual_heads_[i];
+    if (!same) {
+        visual_cols_.clear();
+        for (const Selection& s : sels) {
+            std::string text = buf.line_text(s.head.line);
+            visual_cols_.push_back(motion::visual_key(text, segments(text), s.head.col).col);
+        }
+    }
+    std::vector<Selection> next;
+    next.reserve(sels.size());
+    for (size_t i = 0; i < sels.size(); i++) {
+        Selection ns = sels[i];
+        ns.head = visual_target(ns.head, dir, visual_cols_[i]);
+        if (!select) ns.anchor = ns.head;
+        next.push_back(ns);
+    }
+    editor_->cursors().set_selections(next);
+    visual_heads_.clear();
+    for (const Selection& s : editor_->cursors().selections()) visual_heads_.push_back(s.head);
+    if (visual_heads_.size() != visual_cols_.size()) visual_heads_.clear();  // cursors merged: start over
+}
+
 bool EditorView::handle_key(const KeyEvent& e) {
     if (!editor_ || !e.pressed) return false;
     if (gated()) return gate_key(e);
@@ -864,10 +901,12 @@ bool EditorView::handle_key(const KeyEvent& e) {
             break;
         case SDLK_UP:
             if (ctrl && shift) editor_->move_line_up();
+            else if (wrapping()) move_visual(-1, shift);
             else cursors.move_up(buf, shift);
             break;
         case SDLK_DOWN:
             if (ctrl && shift) editor_->move_line_down();
+            else if (wrapping()) move_visual(1, shift);
             else cursors.move_down(buf, shift);
             break;
         case SDLK_HOME:

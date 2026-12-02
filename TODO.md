@@ -76,7 +76,7 @@ for C/C++ and Rust, plus lldb-dap / CodeLLDB when installed.
   in-place byte editing with undo and save, and selection kept in sync between the hex
   and ASCII columns. Large files are paged or memory-mapped, not loaded whole; it works
   over SFTP too
-- [ ] **Toggle the status bar:** View → Toggle Status Bar (palette + settings.toml
+- [x] **Toggle the status bar:** View → Toggle Status Bar (palette + settings.toml
   `status_bar = false`), like VS Code; the monitor strip and layout adapt
 - [ ] **VS Code-like split view** (today: two side-by-side groups only):
   - a grid of editor groups: split right/left/up/down in any nesting (Ctrl+\, the
@@ -90,7 +90,7 @@ for C/C++ and Rust, plus lldb-dap / CodeLLDB when installed.
   - maximize or restore a group, close a group and merge its tabs, and "Join All Groups"
   - layouts saved in sessions and workspaces
   - split terminals in the panel, and later a side-by-side diff view on the same layout
-- [ ] **Folder picker navigation** (File: Open Folder…, Add Folder to Workspace, remote
+- [x] **Folder picker navigation** (File: Open Folder…, Add Folder to Workspace, remote
   folders). Today it is a typed path. Make it a browsable list like VS Code's simple file
   dialog (`files.simpleDialog`, also used for Remote-SSH); check its exact behaviour
   first:
@@ -148,7 +148,7 @@ for C/C++ and Rust, plus lldb-dap / CodeLLDB when installed.
   `compositeAlpha` (rare on Windows); reliable per-pixel needs presenting via
   DirectComposition (Vulkan → D3D11 interop)
 - [ ] Fonts: bold / italic faces; consider dropping Iosevka (8 MB of the 10.6 MB)
-- [ ] Themes: Tokyo Night Day; string-escape and namespace colours
+- [ ] Themes: string-escape and namespace colours (Tokyo Night Day is in)
 
 ## Debugger follow-ups
 
@@ -162,7 +162,7 @@ The DAP debugger (gdb, lldb-dap, CodeLLDB; README "Debugging") is in. Still open
   asks for it. Debuggee stdin is not connected
 - [ ] Debug over Remote-SSH (gdb on the host, path mapping)
 - [ ] Hover to evaluate, set variable values, run to cursor, data breakpoints, disassembly
-- [ ] Load children past the first 500 of a large array ("... N more" row)
+- [x] Load children past the first 500 of a large array ("... N more" row)
 - [ ] Windows: MSYS2 gdb / lldb-dap untested (the code compiles and keeps paths portable)
 
 ## From the editor survey (2026-11-26)
@@ -170,7 +170,7 @@ The DAP debugger (gdb, lldb-dap, CodeLLDB; README "Debugging") is in. Still open
 - [ ] **Multibuffers** (Zed): search results, references and diagnostics shown as one
   *editable* document of excerpts, with edits written back to the source files. One
   mechanism for the search results, find references and the Problems panel
-- [ ] **True portable mode** (SciTE/Notepad++): when a marker file (e.g. `portable.txt`)
+- [x] **True portable mode** (SciTE/Notepad++): when a marker file (e.g. `portable.txt`)
   sits next to the exe, keep settings, themes and workspaces next to it instead of
   `%APPDATA%` / `~/.config`; ship the Windows portable zip with the marker
 
@@ -184,10 +184,10 @@ The DAP debugger (gdb, lldb-dap, CodeLLDB; README "Debugging") is in. Still open
 
 ## Editor
 
-- [ ] Cursor up/down by visual row when word wrap is on
-- [ ] 4coder-style deletes: Ctrl+Backspace/Delete by alphanumeric boundary, Alt+Backspace/Delete
+- [x] Cursor up/down by visual row when word wrap is on
+- [x] 4coder-style deletes: Ctrl+Backspace/Delete by alphanumeric boundary, Alt+Backspace/Delete
   "snipe" (whitespace or token boundary) in the `overheat` keymap preset
-- [ ] Syntax selection: an "inside the brackets" step between a node and its parent (VS Code)
+- [x] Syntax selection: an "inside the brackets" step between a node and its parent (VS Code)
 - [ ] Word wrap for files over 2 MB (incremental wrap map)
 - [ ] Large files: read-only hex view for binaries; mmap / lazy line indexing instead of
   reading the whole file (today: card above 50 MB, refused above 256 MB)
@@ -203,7 +203,7 @@ The DAP debugger (gdb, lldb-dap, CodeLLDB; README "Debugging") is in. Still open
 
 - [ ] Hover fades and press states for buttons (animation polish)
 - [ ] Settings UI: search box, tab width, terminal font, per-language settings
-- [ ] Command palette: recently used commands first
+- [x] Command palette: recently used commands first
 - [ ] Explorer: create / rename / delete files and folders, drag & drop
 - [ ] Notifications area for long-running tasks (git, SSH, LSP start-up)
 
@@ -226,7 +226,7 @@ Release builds: `packaging/windows/build.sh` (installer + portable zip),
 - Release Linux packages are built with `docker/build.sh linux` (Ubuntu 24.04, glibc >= 2.38);
   host builds on Arch need glibc >= 2.43
 - [ ] Test on real Windows 10/11 hardware (verified under Wine only): HiDPI, IME, ConPTY resize
-- [ ] Windows: settings UI for the terminal shell (now `terminal_shell` in settings.toml)
+- [x] Settings UI for the terminal shell (lists the installed shells; `terminal_shell` in settings.toml)
 - [ ] Windows: Remote-SSH agent auth via Pageant / OpenSSH agent pipe
 - [ ] Code signing for the Windows installer
 - [ ] macOS port (Metal via MoltenVK, PTY, packaging)

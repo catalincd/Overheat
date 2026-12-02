@@ -34,5 +34,8 @@ wine "$TOOLS/sysroot/ucrt64/bin/makensis.exe" -V2 -NOCD \
      "$(winpath packaging/windows/overheat.nsi)"
 
 rm -f "dist/Overheat-$VER-win64-portable.zip"
+# The zip is truly portable: portable.txt keeps settings in Overheat\data (not the installer).
+touch "$STAGE/portable.txt"
 (cd "$B/stage" && zip -qr9 "$ROOT/dist/Overheat-$VER-win64-portable.zip" Overheat)
+rm -f "$STAGE/portable.txt"
 ls -la "$OUT" "dist/Overheat-$VER-win64-portable.zip"

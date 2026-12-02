@@ -28,6 +28,7 @@ public:
     void delete_forward();
     void delete_word_backward();
     void delete_word_forward();
+    void delete_4coder(int dir, bool snipe);  // Ctrl / Alt + Backspace / Delete, Overheat keymap
     void delete_line();
     void duplicate_line();
     void move_line_up();
